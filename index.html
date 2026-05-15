@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>단어 퀴즈 🎯</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+  <style>
+    /* === RESET === */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; width: 100%; overflow: hidden; background: #0f0e17; }
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      color: #fffffe;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      position: relative;
+    }
+
+    /* === SCREENS === */
+    .screen {
+      display: none !important;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      width: 100%; height: 100%;
+      overflow-y: auto;
+      z-index: 10;
+      background: #0f0e17;
+    }
+    .screen.active { 
+      display: flex !important; 
+      flex-direction: column; 
+      z-index: 20;
+    }
+
+    /* ===================== HOME ===================== */
+    .home-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      padding: 28px 20px 40px;
+      min-height: 100%;
+      background: linear-gradient(160deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    }
+
+    .logo-area { text-align: center; margin-bottom: 4px; }
+    .logo-icon { font-size: 3.5rem; line-height: 1; margin-bottom: 8px; }
+    .logo-title {
+      font-size: 2.2rem;
+      font-weight: 900;
+      background: linear-gradient(135deg, #e94560 0%, #f5a623 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .logo-sub { color: #8892b0; font-size: 0.9rem; margin-top: 6px; }
+
+    .card {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 20px; padding: 20px;
+      width: 100%; max-width: 420px;
+      backdrop-filter: blur(10px);
+    }
+    .card-title {
+      font-size: 0.85rem; font-weight: 700; color: #8892b0;
+      text-transform: uppercase; letter-spacing: 1px; margin-bottom: 14px;
+    }
+
+    .category-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .cat-btn {
+      background: rgba(255,255,255,0.05);
+      border: 2px solid rgba(255,255,255,0.12);
+      border-radius: 14px; color: #ccd6f6;
+      padding: 12px 4px; font-size: 0.85rem; font-weight: 700;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .cat-btn.selected {
+      background: linear-gradient(135deg, #e94560, #f5a623);
+      border-color: transparent; color: #fff;
+      box-shadow: 0 4px 20px rgba(233,69,96,0.4);
+    }
+
+    .time-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .time-btn {
+      background: rgba(255,255,255,0.05);
+      border: 2px solid rgba(255,255,255,0.12);
+      border-radius: 14px; color: #ccd6f6;
+      padding: 12px 6px; font-size: 1rem; font-weight: 700;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .time-btn.selected {
+      background: linear-gradient(135deg, #0f3460, #533483);
+      border-color: #a29bfe; color: #fff;
+      box-shadow: 0 4px 20px rgba(162,155,254,0.3);
+    }
+
+    .btn-start {
+      width: 100%; max-width: 420px; padding: 18px;
+      border-radius: 20px; border: none;
+      font-size: 1.25rem; font-weight: 900;
+      background: linear-gradient(135deg, #e94560, #f5a623);
+      color: #fff; box-shadow: 0 8px 30px rgba(233,69,96,0.4);
+    }
+    .btn-start:disabled { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.3); box-shadow: none; }
+
+    /* ===================== GAME ===================== */
+    #screen-game { background: #0f0e17; }
+    .game-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 20px; background: #1a1a2e;
+    }
+    .timer { font-size: 2rem; font-weight: 900; color: #64ffda; }
+    .cat-badge { background: rgba(255,255,255,0.1); border-radius: 20px; padding: 6px 14px; font-size: 0.85rem; color: #a29bfe; }
+    #score-num { font-size: 2rem; font-weight: 900; color: #f5a623; }
+
+    .word-area {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 20px; text-align: center; position: relative;
+    }
+    .word-num { font-size: 0.9rem; color: #8892b0; margin-bottom: 20px; }
+    .word-text { font-size: 3.5rem; font-weight: 900; color: #fffffe; word-break: keep-all; }
+    .feedback { margin-top: 24px; font-size: 2.2rem; font-weight: 900; height: 60px; }
+    .feedback.correct { color: #64ffda; }
+    .feedback.pass { color: #f5a623; }
+
+    /* Fallback Buttons (Manual Controls) */
+    .manual-controls {
+      display: flex; gap: 15px; width: 100%; max-width: 420px; padding: 0 20px 20px;
+    }
+    .btn-manual {
+      flex: 1; padding: 20px; border-radius: 15px; border: none;
+      font-size: 1.2rem; font-weight: 900; color: #fff; cursor: pointer;
+    }
+    .btn-pass { background: #533483; border: 2px solid #a29bfe; }
+    .btn-correct { background: #1b5e20; border: 2px solid #64ffda; }
+
+    .game-footer { padding: 14px 20px 24px; text-align: center; background: #1a1a2e; }
+    .mic-status { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 0.85rem; color: #64ffda; }
+    .mic-dot { width: 8px; height: 8px; border-radius: 50%; background: #64ffda; }
+    .pass-tip { font-size: 0.75rem; color: #8892b0; margin-top: 5px; }
+
+    /* ===================== RESULTS ===================== */
+    .results-wrap { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 30px 20px 40px; min-height: 100%; }
+    #final-score { font-size: 4rem; font-weight: 900; color: #64ffda; }
+    .word-list-card { background: rgba(255,255,255,0.05); border-radius: 20px; padding: 20px; width: 100%; max-width: 420px; max-height: 40vh; overflow-y: auto; }
+    .word-item { padding: 10px; margin-bottom: 5px; border-radius: 10px; background: rgba(255,255,255,0.05); font-size: 1.1rem; }
+    .word-item.correct { color: #64ffda; }
+    .word-item.passed { color: #8892b0; text-decoration: line-through; }
+  </style>
+</head>
+<body>
+  <div id="screen-home" class="screen active">
+    <div class="home-wrap">
+      <div class="logo-area">
+        <div class="logo-icon">🎯</div>
+        <h1 class="logo-title">단어 퀴즈</h1>
+        <p class="logo-sub">설명하고 맞추는 즐거운 게임!</p>
+      </div>
+      <div class="card">
+        <div class="card-title">📂 카테고리 선택</div>
+        <div class="category-grid">
+          <button class="cat-btn" data-cat="동물원">🦁<br>동물원</button>
+          <button class="cat-btn" data-cat="직업">👔<br>직업</button>
+          <button class="cat-btn" data-cat="스포츠">⚽<br>스포츠</button>
+          <button class="cat-btn" data-cat="속담">📜<br>속담</button>
+          <button class="cat-btn" data-cat="사자성어">🀄<br>사자성어</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">⏱️ 게임 시간</div>
+        <div class="time-grid">
+          <button class="time-btn" data-time="60">1분</button>
+          <button class="time-btn" data-time="180">3분</button>
+          <button class="time-btn" data-time="300">5분</button>
+          <button class="time-btn" data-time="600">10분</button>
+        </div>
+      </div>
+      <button id="start-btn" class="btn-start" disabled>게임 시작!</button>
+      <div class="how-to"><p>🎤 음성 인식 & 📱 기울이기 패스 (지원 기기만)</p></div>
+    </div>
+  </div>
+
+  <div id="screen-countdown" class="screen">
+    <div class="countdown-wrap">
+      <div id="countdown-text" class="countdown-text">준비!</div>
+    </div>
+  </div>
+
+  <div id="screen-game" class="screen">
+    <div class="game-header">
+      <div id="timer-display" class="timer">3:00</div>
+      <div id="category-badge" class="cat-badge">동물원</div>
+      <div class="score-box"><span id="score-num">0</span><span class="score-unit">개</span></div>
+    </div>
+    <div class="word-area">
+      <div id="word-num" class="word-num">1/100</div>
+      <div id="word-text" class="word-text">단어</div>
+      <div id="feedback" class="feedback"></div>
+    </div>
+    
+    <!-- Fallback Manual Buttons -->
+    <div class="manual-controls">
+      <button id="manual-pass" class="btn-manual btn-pass">패스 (기울이기)</button>
+      <button id="manual-correct" class="btn-manual btn-correct">정답 (음성)</button>
+    </div>
+
+    <div class="game-footer">
+      <div id="mic-status" class="mic-status"><span class="mic-dot"></span> 음성 인식 대기 중</div>
+      <div class="pass-tip">💡 버튼을 누르거나 음성/기울기를 이용하세요</div>
+    </div>
+  </div>
+
+  <div id="screen-results" class="screen">
+    <div class="results-wrap">
+      <div class="result-header">
+        <div class="result-emoji">🎉</div>
+        <h2 class="result-title">게임 종료!</h2>
+        <div class="result-score"><span id="final-score">0</span><span class="result-score-unit">개 정답</span></div>
+      </div>
+      <div class="word-list-card">
+        <div class="card-title">📋 단어 목록</div>
+        <div id="word-list" class="word-list"></div>
+      </div>
+      <button id="restart-btn" class="btn-start">🔄 처음으로</button>
+    </div>
+  </div>
+
+  <script>
+    'use strict';
+    const RAW_DATA = {
+      동물원: ['토끼','코끼리','원숭이','사자','호랑이','펭귄','개구리','기린','곰','고릴라','강아지','고양이','캥거루','하마','여우','늑대','다람쥐','돼지','말','양','쥐','소','뱀','닭','병아리','오징어','문어','거북이','달팽이','악어','타조','얼룩말','낙타','돌고래','상어','고래','꽃게','금붕어','오리','거위','앵무새','올빼미','독수리','갈매기','까치','나비','꿀벌','무당벌레','잠자리','모기','카멜레온','고슴도치','두더지','해마','박쥐','청개구리','순록 (루돌프)','물개','랍스터','해파리','불가사리','바다표범','수달','너구리','코알라','펠리컨','지네','거미','전갈','사마귀','소라게','티라노사우루스','트리케라톱스','홍학','반딧불이'],
+      직업: ['경찰관','소방관','의사','간호사','요리사','선생님','군인','우주비행사','유튜버','판사','카레이서','가수','배우','개그맨','웹툰 작가','프로게이머','건축가','마술사','미용사','모델','화가','피아니스트','발레리나','사진작가','운전기사','파일럿','승무원','치과의사','수의사','과학자','탐정','외교관','역도 선수','야구 선수','축구 선수','농구 선수','수영 선수','양궁 선수','태권도 사범','기상캐스터','기자','택배 기사','환경미화원','농부','어부','목수','제빵사','사육사','경호원','바리스타'],
+      스포츠: ['축구','야구','농구','배구','배드민턴','탁구','테니스','볼링','골프','수영','스케이트','스키','썰매','역도','마라톤','높이뛰기','멀리뛰기','태권도','유도','복싱','씨름','레슬링','펜싱','양궁','사격','줄넘기','훌라후프','팽이치기','제기차기','투호','윷놀이','숨바꼭질','무궁화꽃','고무줄놀이','피아노','기타','드럼','낚시','등산','자전거','종이접기','피겨','체조','봅슬레이','아이스하키','컬링','카누','래프팅','패러글라이딩','승마','암벽등반','서핑','요가','킥보드','캠핑'],
+      속담: ['원숭이도 나무에서 떨어진다','소 잃고 외양간 고친다','고래 싸움에 새우 등 터진다','세 살 버릇 여든까지 간다','호랑이도 제 말 하면 온다','우물 안 개구리','서당 개 삼 년이면 풍월을 읊는다','닭 쫓던 개 지붕 쳐다본다','낮말은 새가 듣고 밤말은 쥐가 듣는다','고양이 앞에 쥐','고양이에게 생선을 맡긴다','개구리 올챙이 적 생각 못 한다','하룻강아지 범 무서운 줄 모른다','다 된 밥에 재 뿌리기','그림의 떡','누워서 침 뱉기','핑계 없는 무덤 없다','쇠뿔도 단김에 빼라','소문난 잔치에 먹을 것 없다','벼는 익을수록 고개를 숙인다','도둑이 제 발 저린다','꿩 먹고 알 먹는다','가는 말이 고와야 오는 말이 곱다','발 없는 말이 천 리 간다','천 리 길도 한 걸음부터','시작이 반이다','티끌 모아 태산','백지장도 맞들면 낫다','구슬이 서 말이라도 꿰어야 보배','금강산도 식후경','김칫국부터 마신다','울며 겨자 먹기','누워서 떡 먹기','식은 죽 먹기','가뭄에 콩 나듯','등잔 밑이 어둡다','가는 날이 장날이다','아니 땐 굴뚝에 연기 날까','하늘이 무너져도 솟아날 구멍이 있다','윗물이 맑아야 아랫물이 맑다','돌다리도 두들겨 보고 건너라','까마귀 날자 배 떨어진다','미꾸라지 한 마리가 웅덩이를 흐린다','달면 삼키고 쓰면 뱉는다','마른하늘에 날벼락','콩 심은 데 콩 나고 팥 심은 데 팥 난다','계란으로 바위 치기','꿩 대신 닭','고생 끝에 낙이 온다','남의 떡이 더 커 보인다','작은 고추가 맵다','피는 물보다 진하다','한 우물만 파라','바늘 도둑이 소 도둑 된다','빈 수레가 요란하다','옷이 날개다','사공이 많으면 배가 산으로 간다','가재는 게 편이다','불 난 데 부채질한다','밑 빠진 독에 물 붓기','개천에서 용 난다','제 눈에 안경','옥의 티','꼬리가 길면 밟힌다','발등에 불이 떨어지다','굴러온 돌이 박힌 돌 뺀다','배보다 배꼽이 더 크다','죽 쑤어 개 준다','한 귀로 듣고 한 귀로 흘린다','모르는 게 약이다','지렁이도 밟으면 꿈틀한다'],
+      사자성어: ['일석이조','일거양득','이심전심','천고마비','십시일반','막역지우','사면초가','죽마고우','독불장군','살신성인','동병상련','백발백중','고진감래','사필귀정','권선징악','흥미진진','새옹지마','작심삼일','용두사미','다다익선','유비무환','우왕좌왕','횡설수설','자급자족','우이독경','금상첨화','설상가상','과유불급','시시비비','고립무원','오리무중','자화자찬','진퇴양난','천방지축','동문서답','막상막하','정정당당','자포자기','일편단심','대기만성','일취월장','안하무인','역지사지','조삼모사','주객전도','타산지석','표리부동','학수고대','군계일학','감언이설','주마간산','견물생심','견원지간','결자해지','결초보은','계륵','괄목상대','기우','난형난제','단도직입','동고동락','마이동풍','풍전등화','수수방관','언행일치','안빈낙도','연전연승','유유상종','이구동성','인산인해','아전인수','청출어람','어부지리','어불성설','개과천선','구사일생','당랑거철','등용문','문전성시','방방곡곡','부화뇌동','소탐대실','심사숙고','오매불망','자격지심','적반하장','포복절도']
+    };
+
+    let state = { category: null, timeLimit: null, words: [], idx: 0, score: 0, timeLeft: 0, timerInterval: null, results: [], recognition: null, gameActive: false, lastBeta: null };
+    const $ = id => document.getElementById(id);
+    const screens = { home: $('screen-home'), countdown: $('screen-countdown'), game: $('screen-game'), results: $('screen-results') };
+
+    function showScreen(name) {
+      Object.values(screens).forEach(s => s.classList.remove('active'));
+      screens[name].classList.add('active');
+    }
+
+    function playSound(notes) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        notes.forEach((f, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.frequency.value = f;
+          const t = ctx.currentTime + (i * 0.15);
+          gain.gain.setValueAtTime(0, t);
+          gain.gain.linearRampToValueAtTime(0.3, t + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+          osc.start(t); osc.stop(t + 0.4);
+        });
+      } catch(e) {}
+    }
+
+    // --- 음성 인식 ---
+    function startSpeech() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { $('mic-status').textContent = '⚠️ 음성 미지원 (버튼 사용)'; return; }
+      const rec = new SR();
+      rec.lang = 'ko-KR'; rec.continuous = true; rec.interimResults = true;
+      rec.onresult = (e) => {
+        if (!state.gameActive) return;
+        let transcript = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) transcript += e.results[i][0].transcript;
+        const word = state.words[state.idx];
+        const t = transcript.replace(/\s/g, '');
+        const target = word.replace(/\s/g, '').replace(/[（()）]/g, '');
+        if (t.includes(target)) handleCorrect();
+      };
+      rec.onstart = () => { $('mic-status').innerHTML = '<span class="mic-dot"></span> 음성 인식 중...'; };
+      rec.onend = () => { if (state.gameActive) try { rec.start(); } catch(e){} };
+      try { rec.start(); } catch(e){}
+      state.recognition = rec;
+    }
+
+    // --- 기울기 감지 ---
+    function setupTilt() {
+      const handler = (e) => {
+        if (!state.gameActive) return;
+        const beta = e.beta;
+        if (beta === null) return;
+        if (state.lastBeta !== null && beta > 65 && state.lastBeta <= 65) handlePass();
+        state.lastBeta = beta;
+      };
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission().then(res => {
+          if (res === 'granted') window.addEventListener('deviceorientation', handler);
+        }).catch(() => {});
+      } else {
+        window.addEventListener('deviceorientation', handler);
+      }
+    }
+
+    function handleCorrect() {
+      if (!state.gameActive) return;
+      state.gameActive = false;
+      playSound([523, 659, 784]);
+      state.results.push({ hint: state.words[state.idx], status: 'correct' });
+      state.score++;
+      $('score-num').textContent = state.score;
+      $('feedback').textContent = '🎉 정답!';
+      $('feedback').className = 'feedback correct';
+      setTimeout(() => { state.idx++; state.gameActive = true; showNextWord(); }, 800);
+    }
+
+    function handlePass() {
+      if (!state.gameActive) return;
+      state.gameActive = false;
+      playSound([330]);
+      state.results.push({ hint: state.words[state.idx], status: 'pass' });
+      $('feedback').textContent = '⏭️ 패스';
+      $('feedback').className = 'feedback pass';
+      setTimeout(() => { state.idx++; state.gameActive = true; showNextWord(); }, 600);
+    }
+
+    function showNextWord() {
+      if (state.idx >= state.words.length) { endGame(); return; }
+      $('word-text').textContent = state.words[state.idx];
+      $('word-num').textContent = `${state.idx + 1} / ${state.words.length}`;
+      $('feedback').textContent = '';
+      $('feedback').className = 'feedback';
+    }
+
+    function updateTimer() {
+      state.timeLeft--;
+      const min = Math.floor(state.timeLeft / 60);
+      const sec = String(state.timeLeft % 60).padStart(2, '0');
+      $('timer-display').textContent = `${min}:${sec}`;
+      if (state.timeLeft <= 0) endGame();
+    }
+
+    function endGame() {
+      state.gameActive = false;
+      clearInterval(state.timerInterval);
+      if (state.recognition) state.recognition.stop();
+      $('final-score').textContent = state.score;
+      const list = $('word-list');
+      list.innerHTML = '';
+      state.results.forEach(r => {
+        const div = document.createElement('div');
+        div.className = `word-item ${r.status === 'correct' ? 'correct' : 'passed'}`;
+        div.textContent = (r.status === 'correct' ? '✅ ' : '❌ ') + r.hint;
+        list.appendChild(div);
+      });
+      showScreen('results');
+    }
+
+    function startCountdown() {
+      showScreen('countdown');
+      const steps = ['준비!', '5', '4', '3', '2', '1', '시작!'];
+      let i = 0;
+      const timer = setInterval(() => {
+        $('countdown-text').textContent = steps[i];
+        i++;
+        if (i >= steps.length) {
+          clearInterval(timer);
+          setTimeout(beginGame, 500);
+        }
+      }, 900);
+    }
+
+    function beginGame() {
+      state.words = [...RAW_DATA[state.category]].sort(() => Math.random() - 0.5);
+      state.idx = 0; state.score = 0; state.results = []; state.gameActive = true;
+      $('score-num').textContent = '0';
+      $('category-badge').textContent = state.category;
+      showNextWord();
+      showScreen('game');
+      state.timeLeft = state.timeLimit;
+      state.timerInterval = setInterval(updateTimer, 1000);
+      startSpeech();
+      setupTilt();
+    }
+
+    // --- Events ---
+    document.querySelectorAll('.cat-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        state.category = btn.dataset.cat;
+        if (state.timeLimit) $('start-btn').disabled = false;
+      };
+    });
+    document.querySelectorAll('.time-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        state.timeLimit = parseInt(btn.dataset.time);
+        if (state.category) $('start-btn').disabled = false;
+      };
+    });
+
+    $('start-btn').onclick = () => {
+      // 오디오 활성화
+      const a = new (window.AudioContext || window.webkitAudioContext)();
+      a.resume();
+      startCountdown();
+    };
+
+    $('manual-correct').onclick = handleCorrect;
+    $('manual-pass').onclick = handlePass;
+    $('restart-btn').onclick = () => { location.reload(); };
+
+  </script>
+</body>
+</html>
